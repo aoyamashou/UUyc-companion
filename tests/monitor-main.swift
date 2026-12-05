@@ -36,5 +36,29 @@ enum Log { static func info(_ message: String) {} }
         precondition(pulses >= 30, "AX 读取不能阻塞主线程")
         heartbeat.invalidate()
         print("PASS: blocked AX keeps main thread responsive; no overlapping reads; overlay disconnect; stale result rejected")
+        testReconnectKeepsDisplay()
+    }
+
+    static func testReconnectKeepsDisplay() {
+        var overlay = true
+        var connects = 0
+        var disconnects = 0
+        var waitingChanges: [Bool] = []
+        let monitor = UUMonitor(trusted: { false }, hasOverlay: { overlay })
+        monitor.shouldRetainVirtualDisplay = { true }
+        monitor.onConnect = { connects += 1 }
+        monitor.onDisconnect = { disconnects += 1 }
+        monitor.onReconnectStateChange = { [weak monitor] in
+            if let monitor { waitingChanges.append(monitor.waitingForReconnect) }
+        }
+        monitor.start()
+        overlay = false
+        RunLoop.main.run(until: Date().addingTimeInterval(2.3))
+        precondition(waitingChanges == [true] && monitor.connected && disconnects == 0)
+        overlay = true
+        RunLoop.main.run(until: Date().addingTimeInterval(0.7))
+        precondition(waitingChanges == [true, false] && monitor.connected)
+        precondition(connects == 1 && disconnects == 0, "同次会话重连不应再次建屏或恢复物理屏")
+        print("PASS: reconnecting keeps the existing display without invoking connect or disconnect callbacks")
     }
 }

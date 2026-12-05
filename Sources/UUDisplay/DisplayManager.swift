@@ -50,6 +50,9 @@ final class DisplayManager {
 
     var isActive: Bool { vd != nil }
     var physicalOff: Bool { PhysicalDisplays.pending != nil }
+    var keepsPhysicalDisplaysOff: Bool {
+        isActive && desired != nil && !recovering && !wedged && !physicalOverride && shouldDisablePhysical()
+    }
 
     static func onlineDisplays() -> [CGDirectDisplayID] {
         var count: UInt32 = 0
@@ -253,7 +256,7 @@ final class DisplayManager {
             return finish(settle: 1.5)
         }
 
-        let wantOff = shouldDisablePhysical() && !physicalOverride
+        let wantOff = keepsPhysicalDisplaysOff
         if wantOff, !physicalOff, let id = vd?.displayID {
             let physical = DisplayManager.onlineDisplays().filter { !DisplayManager.isVirtual($0) }
             if !physical.isEmpty {

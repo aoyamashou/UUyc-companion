@@ -25,6 +25,8 @@ final class Coordinator {
         display.recoverIfNeeded()
         monitor.onConnect = { [weak self] in self?.handleConnect() }
         monitor.onDisconnect = { [weak self] in self?.handleDisconnect() }
+        monitor.onReconnectStateChange = { [weak self] in self?.onChange?() }
+        monitor.shouldRetainVirtualDisplay = { [weak self] in self?.display.isActive ?? false }
         monitor.start()
     }
 
@@ -37,6 +39,7 @@ final class Coordinator {
         if display.wedged { return "⛔️ 屏幕设置无响应，请重启 Mac" }
         if store.config.paused { return "虚拟屏已暂停：连接时不做调整" }
         guard connected else { return "等待其它设备连接中" }
+        if monitor.waitingForReconnect { return "等待 UU 远程重连 · 保留虚拟屏" }
         let who = controllerName ?? "未知设备"
         if let c = display.current, display.isActive {
             return "\(who) 已连接 · 虚拟屏已匹配 \(c.sizeLabel)\(display.physicalOff ? " · 物理屏幕已软关闭" : "")"
