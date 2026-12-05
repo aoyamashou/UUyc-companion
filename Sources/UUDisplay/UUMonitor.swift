@@ -5,7 +5,10 @@ import Foundation
 final class UUMonitor {
     var onConnect: (() -> Void)?
     var onDisconnect: (() -> Void)?
-    private(set) var connected = false
+    var onReconnectStateChange: (() -> Void)?
+    var shouldRetainVirtualDisplay: () -> Bool = { false }
+    var connected: Bool { session.connected }
+    var waitingForReconnect: Bool { session.waitingForReconnect }
 
     private var timer: Timer?
     private var session = UUConnectionState()
@@ -65,16 +68,21 @@ final class UUMonitor {
     }
 
     private func apply(controllers: [String]?) {
-        switch session.update(overlay: hasOverlay(), controllers: controllers, now: Date()) {
+        switch session.update(overlay: hasOverlay(), controllers: controllers,
+                              retainingVirtualDisplay: shouldRetainVirtualDisplay(), now: Date()) {
         case .connected:
-            connected = true
             Log.info("检测到 UU 连入（覆盖窗口或被控设备表格）")
             onConnect?()
         case .controllerChanged:
             Log.info("检测到 UU 控制端变化")
             onConnect?()
+        case .waitingForReconnect:
+            Log.info("UU 连接信号暂时消失，等待重连并保留虚拟屏")
+            onReconnectStateChange?()
+        case .reconnected:
+            Log.info("UU 连接信号恢复，继续使用原虚拟屏")
+            onReconnectStateChange?()
         case .disconnected:
-            connected = false
             Log.info("检测到 UU 断开")
             onDisconnect?()
         case nil:

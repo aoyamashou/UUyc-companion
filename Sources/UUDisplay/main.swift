@@ -54,8 +54,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         AboutPage.setUpDebugLabels()
 
         // 心跳：看门狗据此判断主程序是否卡死（主线程定时器，卡住即停跳）
-        Heartbeat.beat(Heartbeat.appURL)
-        heartbeatTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { _ in Heartbeat.beat(Heartbeat.appURL) }
+        Heartbeat.beatApp(keepingPhysicalDisplaysOff: false)
+        heartbeatTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                Heartbeat.beatApp(keepingPhysicalDisplaysOff: self.coordinator.display.keepsPhysicalDisplaysOff)
+            }
+        }
         installHotkey()
 
         let args = CommandLine.arguments
